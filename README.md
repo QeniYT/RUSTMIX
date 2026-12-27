@@ -1,4 +1,4 @@
-# Rust Mix
+# RUSTMIX
 
 <table align="center">
   <tr>
