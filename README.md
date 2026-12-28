@@ -11,7 +11,11 @@
   </tr>
 </table>
 
+<div align="center">
+
 [English](#english) · [Русский](#русский) · [Español](#español) · [中文](#中文) · [Português](#português) · [Deutsch](#deutsch) · [日本語](#日本語) · [한국어](#한국어)
+
+</div>
 
 
 <h1 align="center">English</h1>
