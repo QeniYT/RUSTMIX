@@ -14,7 +14,7 @@
 [English](#english) · [Русский](#русский) · [Español](#español) · [中文](#中文) · [Português](#português) · [Deutsch](#deutsch) · [日本語](#日本語) · [한국어](#한국어)
 
 
-## English
+<h1 align="center">English</h1>
 
 Rust Mix is a Windows audio mixer written in Rust. It brings input control, audio processing, and output routing together in one desktop app.
 
