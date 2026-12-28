@@ -1,4 +1,4 @@
-# RUSTMIX
+<h1 align="center">RUSTMIX</h1>
 
 <table align="center">
   <tr>
