@@ -38,7 +38,7 @@ Download application builds and source archives from the [GitHub Releases page](
 
 
 
-## Русский
+<h1 align="center">Русский</h1>
 
 Rust Mix — аудиомикшер для Windows, написанный на Rust. В одном приложении собраны управление входами, обработка звука и маршрутизация на выходы.
 
@@ -62,7 +62,7 @@ Rust Mix — аудиомикшер для Windows, написанный на Ru
 
 
 
-## Español
+<h1 align="center">Español</h1>
 
 Rust Mix es un mezclador de audio para Windows escrito en Rust. Reúne en una sola aplicación el control de entradas, el procesamiento de audio y el enrutamiento de salidas.
 
@@ -86,7 +86,7 @@ Descarga las aplicaciones y los archivos de código fuente desde [GitHub Release
 
 
 
-## 中文
+<h1 align="center">中文</h1>
 
 Rust Mix 是一款使用 Rust 编写的 Windows 音频混音器。它在一个桌面应用中整合输入控制、音频处理和输出路由。
 
@@ -110,7 +110,7 @@ Rust Mix 是一款使用 Rust 编写的 Windows 音频混音器。它在一个�
 
 
 
-## Português
+<h1 align="center">Português</h1>
 
 Rust Mix é um mixer de áudio para Windows escrito em Rust. O aplicativo reúne o controle de entradas, o processamento de áudio e o roteamento de saídas em uma interface.
 
@@ -134,7 +134,7 @@ Baixe os aplicativos e os arquivos de código-fonte em [GitHub Releases](https:/
 
 
 
-## Deutsch
+<h1 align="center">Deutsch</h1>
 
 Rust Mix ist ein mit Rust entwickelter Audiomixer für Windows. Die Desktop-App vereint Eingangskontrolle, Audiobearbeitung und Ausgangsrouting.
 
@@ -158,7 +158,7 @@ Anwendungen und Quellcodearchive findest du auf [GitHub Releases](https://github
 
 
 
-## 日本語
+<h1 align="center">日本語</h1>
 
 Rust Mix は Rust で開発された Windows 向けオーディオミキサーです。入力の操作、音声処理、出力ルーティングをひとつのデスクトップアプリで行えます。
 
@@ -182,7 +182,7 @@ Rust Mix は Rust で開発された Windows 向けオーディオミキサー�
 
 
 
-## 한국어
+<h1 align="center">한국어</h1>
 
 Rust Mix는 Rust로 작성된 Windows 오디오 믹서입니다. 하나의 데스크톱 앱에서 입력 제어, 오디오 처리, 출력 라우팅을 할 수 있습니다.
 
@@ -205,7 +205,7 @@ Rust Mix는 Rust로 작성된 Windows 오디오 믹서입니다. 하나의 데�
 
 
 
-## RustMix UltraLite
+<h1 align="center">RustMix UltraLite</h1>
 
 **English:** RustMix UltraLite is a separate lightweight build for users who want a more compact alternative. Find RustMixUltraLite.exe on the [GitHub Releases page](https://github.com/grtgee/Rust-Mix/releases/tag/v1.0.0).
 
