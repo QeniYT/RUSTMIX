@@ -1,0 +1,44 @@
+name: Sync release mirrors
+on:
+  release:
+    types: [published, edited]
+  push:
+    branches:
+      - '**'
+    tags:
+      - '**'
+  schedule:
+    - cron: '37 */3 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rustmix-release-mirrors
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout trusted default branch
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          persist-credentials: false
+      - name: Sync code, tags and published release files
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          CODEBERG_REPO: ${{ vars.CODEBERG_REPO || 'QeniYT/RUSTMIX' }}
+          CODEBERG_USER: ${{ vars.CODEBERG_USER }}
+          CODEBERG_TOKEN: ${{ secrets.CODEBERG_TOKEN }}
+          CODEBERG_LICENSE_CONFIRMED: ${{ vars.CODEBERG_LICENSE_CONFIRMED }}
+          GITLAB_REPO: ${{ vars.GITLAB_REPO || 'qeni_yt/RUSTMIX' }}
+          GITLAB_USER: ${{ vars.GITLAB_USER }}
+          GITLAB_TOKEN: ${{ secrets.GITLAB_TOKEN }}
+          CODEFLOE_REPO: ${{ vars.CODEFLOE_REPO || 'QeniYT/RUSTMIX' }}
+          CODEFLOE_USER: ${{ vars.CODEFLOE_USER }}
+          CODEFLOE_TOKEN: ${{ secrets.CODEFLOE_TOKEN }}
+        run: python3 .github/scripts/sync_releases.py
