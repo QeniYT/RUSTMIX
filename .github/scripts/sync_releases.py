@@ -55,6 +55,7 @@ def api(url, **kwargs):
 
 def paginated(url, headers, param="per_page"):
     page = 1
+    seen_pages = set()
     while True:
         sep = "&" if "?" in url else "?"
         _, items = api(f"{url}{sep}{param}=50&page={page}", headers=headers)
@@ -62,7 +63,13 @@ def paginated(url, headers, param="per_page"):
             raise RuntimeError("Expected paginated list")
         if not items:
             return
+        fingerprint = hashlib.sha256(json.dumps(items, sort_keys=True).encode()).hexdigest()
+        if fingerprint in seen_pages:
+            raise RuntimeError("API returned the same page twice; refusing endless pagination")
+        seen_pages.add(fingerprint)
         yield from items
+        if len(items) < 50:
+            return
         page += 1
 
 def git(*args, env=None, cwd=None):
