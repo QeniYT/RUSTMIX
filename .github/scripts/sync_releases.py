@@ -201,8 +201,7 @@ def main():
             failures.append(f"{key}: expected owner/repository")
             continue
         if key == "CODEBERG" and os.environ.get("CODEBERG_LICENSE_CONFIRMED") != "true":
-            print("CODEBERG: disabled pending confirmation of a free license")
-            continue
+            print("CODEBERG: mirroring enabled by repository owner; free-license status not confirmed", flush=True)
         username = os.environ.get(key + "_USER") or ("oauth2" if key == "GITLAB" else target.split("/")[0])
         targets.append((key, host, target, username, token))
     if not targets:
