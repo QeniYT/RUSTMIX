@@ -28,76 +28,29 @@ jobs:
         with:
           ref: main
           persist-credentials: false
-      - name: Sync code, tags, release assets and notes
+      - name: Sync code, tags and linked release notes
         env:
           GITHUB_TOKEN: ${{ github.token }}
           BITBUCKET_TOKEN: ${{ secrets.BITBUCKET_TOKEN }}
           PYTHONPATH: .github/scripts
         run: |
           python3 - <<'PY'
-          import hashlib
           import os
           import re
+          import subprocess
           import sys
           import tempfile
           from pathlib import Path
-          from sync_releases import api, download, git, multipart, paginated, q, request
+          from sync_releases import git, paginated
           
           TARGET = "qeni_yt/rustmix"
           SOURCE = os.environ["GITHUB_REPOSITORY"]
           TOKEN = os.environ["BITBUCKET_TOKEN"]
           GH = {"Authorization": "Bearer " + os.environ["GITHUB_TOKEN"], "Accept": "application/vnd.github+json"}
-          HEADERS = {"Authorization": "Bearer " + TOKEN}
-          BASE = "https://api.bitbucket.org/2.0/repositories/" + TARGET + "/downloads"
-          PUBLIC = "https://bitbucket.org/" + TARGET + "/downloads/"
-          MARKER = b"<!-- GitHub Actions: RustMix Bitbucket release mirror -->\n"
-          
-          def same(a, b):
-              return hashlib.sha256(a).digest() == hashlib.sha256(b).digest()
-          
-          def get(name):
-              status, content = request(BASE + "/" + q(name), headers=HEADERS, allowed=(404,))
-              return content if status == 200 else None
-          
-          def put(name, content):
-              ctype, parts = multipart(name, content)
-              parts = parts.replace(b'name="attachment"', b'name="files"', 1)
-              request(BASE, method="POST", headers={**HEADERS, "Content-Type": ctype}, data=parts)
-              print("Uploaded:", name, flush=True)
-          
-          def asset_file(asset, tag):
-              name = asset["name"]
-              # Preserve pre-existing Bitbucket files; content conflicts get a new immutable filename.
-              old = get(name)
-              if old is not None and (asset.get("digest") or "").startswith("sha256:"):
-                  if len(old) == asset["size"] and hashlib.sha256(old).hexdigest() == asset["digest"][7:]:
-                      return name
-              data = download(asset)
-              if old is None:
-                  put(name, data)
-                  return name
-              if same(old, data):
-                  return name
-              safe_tag = re.sub(r"[^A-Za-z0-9_.-]", "_", tag)
-              alternate = f"{safe_tag}--{asset['id']}--{name}"
-              existing = get(alternate)
-              if existing is None:
-                  put(alternate, data)
-              elif not same(existing, data):
-                  raise RuntimeError("Unexpected conflict for " + alternate)
-              return alternate
-          
-          def generated(name, text):
-              content = MARKER + text.encode("utf-8")
-              old = get(name)
-              if old is None or (old.startswith(MARKER) and old != content):
-                  put(name, content)
-              elif not same(old, content):
-                  raise RuntimeError("Refusing to overwrite an unrelated file: " + name)
-              return PUBLIC + q(name)
+          MARKER = "<!-- GitHub Actions: RustMix Bitbucket release mirror -->\n"
           
           def push_code():
-              # Keep Bitbucket main and its custom README intact.
+              # Keep Bitbucket main and its existing tags intact.
               with tempfile.TemporaryDirectory() as repo, tempfile.TemporaryDirectory() as work:
                   script = Path(work) / "askpass"
                   script.write_text('#!/bin/sh\ncase "$1" in *Username*) printf "%s\\n" "x-token-auth";; *) printf "%s\\n" "$BITBUCKET_TOKEN";; esac\n')
@@ -105,47 +58,85 @@ jobs:
                   env = dict(os.environ, GIT_ASKPASS=str(script), GIT_TERMINAL_PROMPT="0")
                   git("clone", "--mirror", f"https://github.com/{SOURCE}.git", repo)
                   dest = "https://bitbucket.org/" + TARGET + ".git"
-                  git("-c", "credential.helper=", "-c", "http.followRedirects=false", "push",
-                      dest, "refs/heads/main:refs/heads/github-mirror", cwd=repo, env=env)
-                  git("-c", "credential.helper=", "-c", "http.followRedirects=false", "push",
-                      dest, "refs/tags/*:refs/tags/*", cwd=repo, env=env)
+                  cmd = ["git", "-c", "credential.helper=", "-c", "http.followRedirects=false"]
+                  git(*cmd[1:], "push", dest, "refs/heads/main:refs/heads/github-mirror", cwd=repo, env=env)
+                  remote = dict((ref, sha) for sha, ref in (line.split("\t", 1) for line in
+                      subprocess.check_output(cmd + ["ls-remote", "--tags", "--refs", dest], cwd=repo, env=env, text=True).splitlines()))
+                  local = subprocess.check_output(["git", "for-each-ref", "--format=%(objectname) %(refname)", "refs/tags/"], cwd=repo, text=True)
+                  for line in local.splitlines():
+                      sha, ref = line.split(" ", 1)
+                      target = ref
+                      if ref in remote and remote[ref] != sha:
+                          target = "refs/tags/github/" + ref.removeprefix("refs/tags/")
+                          print("Preserving existing tag; mirror tag:", target, flush=True)
+                      if remote.get(target) == sha:
+                          continue
+                      if target in remote:
+                          raise RuntimeError("Mirror tag conflict; refusing overwrite: " + target)
+                      git(*cmd[1:], "push", dest, ref + ":" + target, cwd=repo, env=env)
           
-          def main():
-              failed = []
-              try:
-                  push_code()
-              except Exception as error:
-                  failed.append(f"Bitbucket Git sync: {type(error).__name__}: {error}")
-              releases = [r for r in paginated(f"https://api.github.com/repos/{SOURCE}/releases", GH)
-                          if not r["draft"] and r.get("published_at")]
-              releases.sort(key=lambda r:r["published_at"], reverse=True)
-              index = ["# RustMix — Releases", "", "GitHub is the source of truth.",
-                       "", "[Current source code (github-mirror)](https://bitbucket.org/" + TARGET + "/src/github-mirror/)", ""]
-              for release in releases:
-                  tag = release["tag_name"]
-                  print("BITBUCKET:", tag, flush=True)
-                  try:
+          
+          def write_generated(path, text):
+              content = MARKER + text
+              if path.exists() and not path.read_text(encoding="utf-8").startswith(MARKER):
+                  raise RuntimeError("Refusing to overwrite an unrelated file: " + str(path))
+              path.parent.mkdir(parents=True, exist_ok=True)
+              path.write_text(content, encoding="utf-8")
+          
+          def publish_notes(releases):
+              with tempfile.TemporaryDirectory() as repo, tempfile.TemporaryDirectory() as work:
+                  script = Path(work) / "askpass"
+                  script.write_text('#!/bin/sh\ncase "$1" in *Username*) printf "%s\\n" "x-token-auth";; *) printf "%s\\n" "$BITBUCKET_TOKEN";; esac\n')
+                  script.chmod(0o700)
+                  env = dict(os.environ, GIT_ASKPASS=str(script), GIT_TERMINAL_PROMPT="0")
+                  dest = "https://bitbucket.org/" + TARGET + ".git"
+                  cmd = ["git", "-c", "credential.helper=", "-c", "http.followRedirects=false"]
+                  git("init", "-b", "github-releases", cwd=repo)
+                  branch = subprocess.check_output(cmd + ["ls-remote", "--heads", dest, "refs/heads/github-releases"],
+                                                   cwd=repo, env=env, text=True)
+                  if branch.strip():
+                      git(*cmd[1:], "fetch", dest, "refs/heads/github-releases", cwd=repo, env=env)
+                      git("checkout", "-B", "github-releases", "FETCH_HEAD", cwd=repo)
+                  git("config", "user.name", "RustMix GitHub Actions", cwd=repo)
+                  git("config", "user.email", "41898282+github-actions[bot]@users.noreply.github.com", cwd=repo)
+                  index = ["# RUSTMIX — Releases", "", "Automatically synchronized from GitHub.",
+                           "Executable and source archive files are hosted on GitHub because Bitbucket Free does not support Downloads.",
+                           "", "[Source code on Bitbucket](https://bitbucket.org/" + TARGET + "/src/github-mirror/)",
+                           "", f"[Original GitHub releases](https://github.com/{SOURCE}/releases)", ""]
+                  for release in releases:
+                      tag = release["tag_name"]
                       title = release.get("name") or tag
+                      safe_tag = re.sub(r"[^A-Za-z0-9_.-]", "_", tag)
+                      name = f"release-{safe_tag}.md"
                       assets = list(paginated(release["assets_url"], GH))
                       links = []
                       for asset in assets:
                           if asset["state"] == "uploaded":
-                              name = asset_file(asset, tag)
-                              links.append(f"- [{name}]({PUBLIC + q(name)})")
-                      safe_tag = re.sub(r"[^A-Za-z0-9_.-]", "_", tag)
-                      notes = f"# {title}\n\nTag: {tag}\n\n{release.get('body') or ''}\n\n## Files\n" + "\n".join(links) + "\n"
-                      note_url = generated(f"RUSTMIX-sync-{safe_tag}-release-notes.md", notes)
-                      index.extend([f"## {title}", "", f"[Release notes]({note_url})", "", *links, ""])
-                  except Exception as error:
-                      failed.append(f"Bitbucket {tag}: {type(error).__name__}: {error}")
-              if not failed:
-                  generated("RUSTMIX-sync-release-index.md", "\n".join(index) + "\n")
-              for error in failed:
-                  print(error, file=sys.stderr)
-              return bool(failed)
+                              links.append(f"- [{asset['name']}]({asset['browser_download_url']})")
+                      notes = [f"# {title}", "", f"Version: {tag}", f"Published: {release['published_at']}",
+                               "", release.get("body") or "", "", "## Files on GitHub", "", *links, "",
+                               f"[Original release]({release['html_url']})", ""]
+                      write_generated(Path(repo) / "releases" / name, "\n".join(notes))
+                      index.extend([f"## {title}", "", f"[Release notes](releases/{name})", "", *links, ""])
+                      print("BITBUCKET RELEASE:", tag, flush=True)
+                  write_generated(Path(repo) / "README.md", "\n".join(index) + "\n")
+                  git("add", "README.md", "releases", cwd=repo)
+                  if subprocess.run(["git", "diff", "--cached", "--quiet"], cwd=repo).returncode == 0:
+                      print("Release notes unchanged")
+                      return
+                  git("commit", "-m", "Synchronize RustMix GitHub releases", cwd=repo)
+                  git(*cmd[1:], "push", dest, "HEAD:refs/heads/github-releases", cwd=repo, env=env)
           
-          if __name__ == "__main__":
+          def main():
               if not TOKEN:
                   raise RuntimeError("BITBUCKET_TOKEN not configured")
-              sys.exit(main())
+              push_code()
+              releases = [r for r in paginated(f"https://api.github.com/repos/{SOURCE}/releases", GH)
+                          if not r["draft"] and r.get("published_at")]
+              releases.sort(key=lambda r:r["published_at"], reverse=True)
+              if releases:
+                  publish_notes(releases)
+          
+          if __name__ == "__main__":
+              main()
           PY
